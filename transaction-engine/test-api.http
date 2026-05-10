@@ -1,0 +1,28 @@
+### 1. LOGIN: OBTENER ESENCIA (TOKEN)
+# @name login
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+    "ownerName": "juan",
+    "password": "123"
+}
+
+### GUARDAR EL TOKEN EN UNA VARIABLE
+@token = {{login.response.body.token}}
+
+### 2. TRANSFERENCIA: MOVER ESENCIA
+# Requiere el token obtenido arriba
+POST http://localhost:8081/api/transactions/transfer
+Authorization: Bearer eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJqdWFuIiwiaWF0IjoxNzc3Mjk5OTc0LCJleHAiOjE3NzczMzU5NzR9.r_DBvGBm984EWBjLuu0taGgzCAkI6dHwUr4Q1gM0sYQZuvDIZMrBSrWsos3iBkTB
+Content-Type: application/json
+
+{
+    "fromAccountId": "8baeee27-9673-4fb5-ab03-2dd99ce42454",
+    "toAccountId": "c2cebf02-e27c-4a68-af9e-7ad68821b116",
+    "amount": 100.50
+}
+
+### 3. HISTORIAL: CONSULTAR LAS SOMBRAS
+GET http://localhost:8081/api/transactions/history
+Authorization: Bearer eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJqdWFuIiwiaWF0IjoxNzc3Mjk5OTc0LCJleHAiOjE3NzczMzU5NzR9.r_DBvGBm984EWBjLuu0taGgzCAkI6dHwUr4Q1gM0sYQZuvDIZMrBSrWsos3iBkTB

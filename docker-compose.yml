@@ -1,0 +1,41 @@
+services:
+  vortex_db:
+    image: postgres:15-alpine
+    container_name: vortex_db
+    environment:
+      POSTGRES_DB: vortex_db
+      POSTGRES_USER: user_testigo
+      POSTGRES_PASSWORD: password_oculto
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_testigo -d vortex_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  transaction-engine-app:
+    build: ./transaction-engine
+    container_name: transaction-engine-app
+    ports:
+      - "8081:8081"
+    depends_on:
+      vortex_db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://vortex_db:5432/vortex_db
+      SPRING_DATASOURCE_USERNAME: user_testigo
+      SPRING_DATASOURCE_PASSWORD: password_oculto
+      # Aquí inyectamos el secreto del JWT para no tenerlo "hardcoded"
+      JWT_SECRET: thaleon_secret_key_2026_un_pilar_para_mi_familia_excelencia
+
+  testigo-oculto-ui:
+    build: ./testigo-oculto-front
+    container_name: testigo-oculto-ui
+    ports:
+      - "5173:5173"
+    depends_on:
+      - transaction-engine-app
+    environment:
+      # Vite proxy reenvía a este URL para comunicarse dentro de la red Docker
+      VITE_API_URL: http://transaction-engine-app:8081

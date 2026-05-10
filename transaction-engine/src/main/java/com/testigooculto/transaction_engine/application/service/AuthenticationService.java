@@ -1,0 +1,47 @@
+package com.testigooculto.transaction_engine.application.service;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.stereotype.Service;
+
+import com.testigooculto.transaction_engine.application.dto.auth.AuthenticationRequest;
+import com.testigooculto.transaction_engine.application.dto.auth.AuthenticationResponse;
+import com.testigooculto.transaction_engine.infrastructure.config.JwtService;
+import com.testigooculto.transaction_engine.infrastructure.persistence.JpaAccountRepository;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class AuthenticationService {
+
+    private final JpaAccountRepository repository;
+    private final JwtService jwtService;
+    private final AuthenticationManager authenticationManager;
+
+    public AuthenticationResponse authenticate(AuthenticationRequest request) {
+        // 1. El AuthenticationManager verifica si el usuario y clave son correctos
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.getOwnerName(),
+                        request.getPassword()));
+
+        // 2. Si llegamos aquí, los datos son válidos. Buscamos al usuario para generar
+        // el token.
+        var account = repository.findByOwnerName(request.getOwnerName())
+                .orElseThrow();
+
+        // Convertimos nuestra Account en un UserDetails de Spring
+        var userDetails = User.builder()
+                .username(account.getOwnerName())
+                .password(account.getPassword())
+                .roles("USER")
+                .build();
+
+        var jwtToken = jwtService.generateToken(userDetails);
+
+        return AuthenticationResponse.builder()
+                .token(jwtToken)
+                .build();
+    }
+}
