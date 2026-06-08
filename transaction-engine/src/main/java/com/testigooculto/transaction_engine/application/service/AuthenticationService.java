@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import com.testigooculto.transaction_engine.application.dto.auth.AuthenticationRequest;
 import com.testigooculto.transaction_engine.application.dto.auth.AuthenticationResponse;
 import com.testigooculto.transaction_engine.infrastructure.config.JwtService;
-import com.testigooculto.transaction_engine.infrastructure.persistence.JpaAccountRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthenticationService {
 
-    private final JpaAccountRepository repository;
+    private final AccountRepository repository;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
 
@@ -32,10 +32,11 @@ public class AuthenticationService {
                 .orElseThrow();
 
         // Convertimos nuestra Account en un UserDetails de Spring
+        String role = account.getOwnerName().equalsIgnoreCase("admin") ? "ADMIN" : "USER";
         var userDetails = User.builder()
                 .username(account.getOwnerName())
                 .password(account.getPassword())
-                .roles("USER")
+                .roles(role)
                 .build();
 
         var jwtToken = jwtService.generateToken(userDetails);

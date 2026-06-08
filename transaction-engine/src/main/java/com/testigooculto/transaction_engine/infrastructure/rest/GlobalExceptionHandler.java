@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.testigooculto.transaction_engine.domain.exception.AccountNotFoundException;
 import com.testigooculto.transaction_engine.domain.exception.BusinessException;
 import com.testigooculto.transaction_engine.domain.exception.InsufficientBalanceException;
+import com.testigooculto.transaction_engine.domain.exception.PaymentRequiredException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -31,6 +32,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, Object>> handleBusinessException(BusinessException ex) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "BUSINESS_ERROR", ex.getMessage());
+    }
+
+    @ExceptionHandler(PaymentRequiredException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentRequired(PaymentRequiredException ex) {
+        return buildErrorResponse(HttpStatus.PAYMENT_REQUIRED, "PAYMENT_REQUIRED", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

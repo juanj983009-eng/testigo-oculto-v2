@@ -23,11 +23,7 @@ function App() {
         {/* El Home redirige al Login */}
         <Route path="/" element={<Navigate to="/login" />} />
 
-        <Route path="/login" element={
-          <div className="flex min-h-screen w-full items-center justify-center bg-[#0a0a0a] p-4">
-            <Login />
-          </div>
-        } />
+        <Route path="/login" element={<Login />} />
 
         {/* Ruta protegida: requiere token JWT válido */}
         <Route path="/dashboard" element={

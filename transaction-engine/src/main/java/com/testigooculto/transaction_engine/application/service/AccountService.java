@@ -1,7 +1,7 @@
 package com.testigooculto.transaction_engine.application.service;
 
 import com.testigooculto.transaction_engine.application.dto.AccountResponseDTO;
-import com.testigooculto.transaction_engine.domain.repository.AccountRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
 import com.testigooculto.transaction_engine.domain.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

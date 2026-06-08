@@ -1,10 +1,13 @@
 package com.testigooculto.transaction_engine.application.service;
-import java.math.BigDecimal;
-import java.util.List; // <--- Nuevo import
-import java.util.UUID;
 
+import java.math.BigDecimal;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import io.github.resilience4j.retry.annotation.Retry;
 
 import com.testigooculto.transaction_engine.application.dto.TransactionResponseDTO;
 import com.testigooculto.transaction_engine.domain.exception.AccountNotFoundException;
@@ -12,9 +15,11 @@ import com.testigooculto.transaction_engine.domain.exception.BusinessException;
 import com.testigooculto.transaction_engine.domain.exception.InsufficientBalanceException;
 import com.testigooculto.transaction_engine.domain.model.Account;
 import com.testigooculto.transaction_engine.domain.model.Transaction;
-import com.testigooculto.transaction_engine.domain.repository.AccountRepository;
-import com.testigooculto.transaction_engine.domain.repository.TransactionRepository;
-import java.util.stream.Collectors;
+import com.testigooculto.transaction_engine.domain.model.PodcastEpisode;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.TransactionRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AuditLogRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.PodcastEpisodeRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,25 +29,38 @@ public class TransactionService {
 
         private final AccountRepository accountRepository;
         private final TransactionRepository transactionRepository;
+        private final AuditLogRepository auditLogRepository;
+        private final PodcastEpisodeRepository podcastEpisodeRepository;
+        private final PodcastEpisodeService podcastEpisodeService;
 
-        @Transactional(readOnly = true) // <--- Optimizado para consultas
-        public List<TransactionResponseDTO> getHistory(String ownerName) {
+        @Transactional(readOnly = true)
+        public Page<TransactionResponseDTO> getHistory(String ownerName, Pageable pageable) {
                 // 1. Resolver el usuario autenticado → su cuenta
                 Account owner = accountRepository.findByOwnerName(ownerName)
                                 .orElseThrow(() -> new AccountNotFoundException(
-                                                "No se encontró una cuenta asociada al usuario: " + ownerName));
+                                                 "No se encontró una cuenta asociada al usuario: " + ownerName));
 
-                // 2. Filtrar solo las transacciones donde el usuario es origen O destino
-                List<Transaction> transactions = transactionRepository
-                                .findAllByAccount_IdOrToAccountIdOrderByCreatedAtDesc(owner.getId(), owner.getId());
+                // 2. Filtrar solo las transacciones donde el usuario es origen O destino de forma paginada
+                Page<Transaction> transactions = transactionRepository
+                                .findAllByAccountIdOrToAccountIdOrderByCreatedAtDesc(owner.getId(), owner.getId(), pageable);
 
                 // 3. Mapear las entidades a DTOs procesando la lógica de negocio (Tipo y Contraparte)
-                return transactions.stream().map(t -> {
+                return transactions.map(t -> {
                         boolean isEgreso = t.getAccount().getId().equals(owner.getId());
                         String type = isEgreso ? "EGRESO" : "INGRESO";
                         
-                        // Si es egreso, el dinero fue a la cuenta destino. Si es ingreso, el dinero vino de la cuenta origen.
-                        String counterpartName = isEgreso ? t.getToAccount().getOwnerName() : t.getAccount().getOwnerName();
+                        String counterpartName;
+                        if (isEgreso) {
+                                if (t.getToAccount() != null) {
+                                        counterpartName = t.getToAccount().getOwnerName();
+                                } else {
+                                        counterpartName = podcastEpisodeRepository.findById(t.getToAccountId())
+                                                        .map(PodcastEpisode::getTitle)
+                                                        .orElse("Episodio Desbloqueado");
+                                }
+                        } else {
+                                counterpartName = t.getAccount().getOwnerName();
+                        }
 
                         return TransactionResponseDTO.builder()
                                         .id(t.getId())
@@ -51,35 +69,54 @@ public class TransactionService {
                                         .counterpartName(counterpartName)
                                         .type(type)
                                         .build();
-                }).collect(Collectors.toList());
+                });
         }
 
-        @Transactional
-        public void transfer(UUID fromId, UUID toId, BigDecimal amount) {
+        @Transactional(isolation = Isolation.READ_COMMITTED)
+        @Retry(name = "transferRetry", fallbackMethod = "transferFallback")
+        public void transfer(String senderUsername, UUID toId, BigDecimal amount) {
                 // 0. Validaciones de entrada estrictas (fail-fast)
                 if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
                         throw new BusinessException(
-                                        "El monto de la transferencia debe ser mayor a cero. La esencia no fluye en el vacío.");
+                                         "El monto de la transferencia debe ser mayor a cero. La esencia no fluye en el vacío.");
                 }
 
-                if (fromId.equals(toId)) {
+                // 0.5. Si el destinatario es un episodio de podcast, ejecutamos el flujo de desbloqueo
+                if (podcastEpisodeRepository.findById(toId).isPresent()) {
+                        podcastEpisodeService.unlockEpisode(senderUsername, toId);
+
+                        // Registrar la transacción para mantener el historial del frontend
+                        Account sender = accountRepository.findByOwnerNameForUpdate(senderUsername)
+                                        .orElseThrow(() -> new AccountNotFoundException("La cuenta del comprador no existe."));
+
+                        Transaction record = Transaction.builder()
+                                        .account(sender)
+                                        .toAccountId(toId)
+                                        .amount(amount)
+                                        .build();
+
+                        transactionRepository.save(record);
+                        return;
+                }
+
+                // 1. Validaciones de existencia con bloqueo pesimista
+                Account sender = accountRepository.findByOwnerNameForUpdate(senderUsername)
+                                .orElseThrow(() -> new AccountNotFoundException(
+                                                 "La cuenta de origen no existe en las sombras."));
+
+                Account receiver = accountRepository.findByIdForUpdate(toId)
+                                .orElseThrow(() -> new AccountNotFoundException(
+                                                 "La cuenta de destino se ha desvanecido o no existe."));
+
+                if (sender.getId().equals(toId)) {
                         throw new BusinessException(
-                                        "El emisor y el receptor no pueden ser la misma cuenta. No puedes transferirte a ti mismo.");
+                                         "El emisor y el receptor no pueden ser la misma cuenta. No puedes transferirte a ti mismo.");
                 }
-
-                // 1. Validaciones de existencia
-                Account sender = accountRepository.findById(fromId)
-                                .orElseThrow(() -> new AccountNotFoundException(
-                                                "La cuenta de origen no existe en las sombras."));
-
-                Account receiver = accountRepository.findById(toId)
-                                .orElseThrow(() -> new AccountNotFoundException(
-                                                "La cuenta de destino se ha desvanecido o no existe."));
 
                 // 2. REGLA DE NEGOCIO: Validación de saldo
                 if (sender.getBalance().compareTo(amount) < 0) {
                         throw new InsufficientBalanceException(
-                                        "Saldo insuficiente. No tienes suficiente esencia para esta transferencia.");
+                                         "Saldo insuficiente. No tienes suficiente esencia para esta transferencia.");
                 }
 
                 // 3. Ejecución de la lógica
@@ -96,6 +133,20 @@ public class TransactionService {
                                 .amount(amount)
                                 .build();
 
-                transactionRepository.save(record);
+                Transaction savedTx = transactionRepository.save(record);
+
+                // Log audit logs (DEBIT and CREDIT)
+                auditLogRepository.log(savedTx.getId(), senderUsername, "DEBIT", amount, "127.0.0.1");
+                auditLogRepository.log(savedTx.getId(), receiver.getOwnerName(), "CREDIT", amount, "127.0.0.1");
+        }
+
+        // Fallback method
+        public void transferFallback(String senderUsername, UUID toId, BigDecimal amount, Exception ex) {
+                // Log the final ERROR to the audit log in a separate transaction
+                auditLogRepository.log(null, senderUsername, "ERROR", amount != null ? amount : BigDecimal.ZERO, "127.0.0.1");
+                if (ex instanceof RuntimeException) {
+                        throw (RuntimeException) ex;
+                }
+                throw new RuntimeException(ex);
         }
 }

@@ -25,8 +25,9 @@ import com.testigooculto.transaction_engine.domain.exception.BusinessException;
 import com.testigooculto.transaction_engine.domain.exception.InsufficientBalanceException;
 import com.testigooculto.transaction_engine.domain.model.Account;
 import com.testigooculto.transaction_engine.domain.model.Transaction;
-import com.testigooculto.transaction_engine.domain.repository.AccountRepository;
-import com.testigooculto.transaction_engine.domain.repository.TransactionRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.TransactionRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AuditLogRepository;
 
 /**
  * Suite de pruebas unitarias para TransactionService.
@@ -43,6 +44,9 @@ class TransactionServiceTest {
 
     @Mock
     private TransactionRepository transactionRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private TransactionService transactionService;
@@ -78,11 +82,13 @@ class TransactionServiceTest {
     @DisplayName("✅ Debe transferir correctamente cuando todos los datos son válidos")
     void shouldTransferMoneySuccessfully() {
         // Arrange
-        when(accountRepository.findById(fromId)).thenReturn(Optional.of(fromAccount));
-        when(accountRepository.findById(toId)).thenReturn(Optional.of(toAccount));
+        Transaction mockTx = Transaction.builder().id(UUID.randomUUID()).build();
+        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(toId)).thenReturn(Optional.of(toAccount));
+        when(transactionRepository.save(any(Transaction.class))).thenReturn(mockTx);
 
         // Act
-        transactionService.transfer(fromId, toId, new BigDecimal("200.00"));
+        transactionService.transfer("Juan", toId, new BigDecimal("200.00"));
 
         // Assert — balances actualizados correctamente
         assertEquals(new BigDecimal("800.00"), fromAccount.getBalance(),
@@ -93,6 +99,7 @@ class TransactionServiceTest {
         // Verify — las dos cuentas se persisten y se crea un registro de transacción
         verify(accountRepository, times(2)).save(any(Account.class));
         verify(transactionRepository, times(1)).save(any(Transaction.class));
+        verify(auditLogRepository, times(2)).log(any(), any(), any(), any(), any());
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -103,12 +110,12 @@ class TransactionServiceTest {
     @DisplayName("❌ Debe lanzar InsufficientBalanceException por saldo insuficiente")
     void shouldThrowInsufficientBalanceExceptionWhenInsufficientBalance() {
         // Arrange — fromAccount tiene solo 1000, intentamos transferir 1500
-        when(accountRepository.findById(fromId)).thenReturn(Optional.of(fromAccount));
-        when(accountRepository.findById(toId)).thenReturn(Optional.of(toAccount));
+        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(toId)).thenReturn(Optional.of(toAccount));
 
         // Act & Assert
         InsufficientBalanceException exception = assertThrows(InsufficientBalanceException.class, () ->
-                transactionService.transfer(fromId, toId, new BigDecimal("1500.00")));
+                transactionService.transfer("Juan", toId, new BigDecimal("1500.00")));
 
         assertTrue(exception.getMessage().contains("Saldo insuficiente"),
                 "El mensaje debe indicar saldo insuficiente");
@@ -116,18 +123,18 @@ class TransactionServiceTest {
         // Verify — ninguna persistencia debe haberse ejecutado
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
     }
 
     @Test
     @DisplayName("❌ Debe lanzar AccountNotFoundException cuando la cuenta emisora no existe")
     void shouldThrowAccountNotFoundExceptionWhenSenderAccountDoesNotExist() {
         // Arrange — el repositorio devuelve vacío para el emisor
-        UUID phantomId = UUID.randomUUID();
-        when(accountRepository.findById(phantomId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerNameForUpdate("phantom")).thenReturn(Optional.empty());
 
         // Act & Assert
         AccountNotFoundException exception = assertThrows(AccountNotFoundException.class, () ->
-                transactionService.transfer(phantomId, toId, new BigDecimal("100.00")));
+                transactionService.transfer("phantom", toId, new BigDecimal("100.00")));
 
         assertTrue(exception.getMessage().contains("origen"),
                 "El mensaje debe mencionar la cuenta de origen");
@@ -135,6 +142,7 @@ class TransactionServiceTest {
         // Verify — no se debe persistir nada
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -142,12 +150,12 @@ class TransactionServiceTest {
     void shouldThrowAccountNotFoundExceptionWhenReceiverAccountDoesNotExist() {
         // Arrange — emisor existe, receptor no
         UUID ghostId = UUID.randomUUID();
-        when(accountRepository.findById(fromId)).thenReturn(Optional.of(fromAccount));
-        when(accountRepository.findById(ghostId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(ghostId)).thenReturn(Optional.empty());
 
         // Act & Assert
         AccountNotFoundException exception = assertThrows(AccountNotFoundException.class, () ->
-                transactionService.transfer(fromId, ghostId, new BigDecimal("100.00")));
+                transactionService.transfer("Juan", ghostId, new BigDecimal("100.00")));
 
         assertTrue(exception.getMessage().contains("destino"),
                 "El mensaje debe mencionar la cuenta de destino");
@@ -155,6 +163,7 @@ class TransactionServiceTest {
         // Verify — no se debe persistir nada
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -162,37 +171,42 @@ class TransactionServiceTest {
     void shouldThrowBusinessExceptionWhenAmountIsNotPositive() {
         // Act & Assert — monto negativo
         BusinessException exNegative = assertThrows(BusinessException.class, () ->
-                transactionService.transfer(fromId, toId, new BigDecimal("-50.00")));
+                transactionService.transfer("Juan", toId, new BigDecimal("-50.00")));
 
         assertTrue(exNegative.getMessage().contains("mayor a cero"),
                 "El mensaje debe indicar que el monto debe ser mayor a cero");
 
         // Act & Assert — monto cero
         BusinessException exZero = assertThrows(BusinessException.class, () ->
-                transactionService.transfer(fromId, toId, BigDecimal.ZERO));
+                transactionService.transfer("Juan", toId, BigDecimal.ZERO));
 
         assertTrue(exZero.getMessage().contains("mayor a cero"),
                 "El mensaje debe indicar que el monto debe ser mayor a cero");
 
         // Verify — nunca se consulta el repositorio para montos inválidos
-        verify(accountRepository, never()).findById(any(UUID.class));
+        verify(accountRepository, never()).findByOwnerNameForUpdate(any(String.class));
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
     }
 
     @Test
     @DisplayName("❌ Debe lanzar BusinessException cuando emisor y receptor son la misma cuenta")
     void shouldThrowBusinessExceptionWhenSenderEqualsReceiver() {
+        // Arrange
+        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(fromId)).thenReturn(Optional.of(fromAccount));
+
         // Act & Assert — mismo UUID para ambos
         BusinessException exception = assertThrows(BusinessException.class, () ->
-                transactionService.transfer(fromId, fromId, new BigDecimal("100.00")));
+                transactionService.transfer("Juan", fromId, new BigDecimal("100.00")));
 
         assertTrue(exception.getMessage().contains("misma cuenta"),
                 "El mensaje debe indicar que no se puede transferir a la misma cuenta");
 
-        // Verify — no se consulta ningún repositorio antes de fallar
-        verify(accountRepository, never()).findById(any(UUID.class));
+        // Verify — no se persiste nada
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
+        verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
     }
 }

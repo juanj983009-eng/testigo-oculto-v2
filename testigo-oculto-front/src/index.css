@@ -1,13 +1,480 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;700&display=swap');
 
-/* Reseteo básico para que el búnker sea totalmente oscuro */
+@theme {
+  --color-forensic-amber: #B5A27A;
+  --color-crt-green:      #4F6D56;
+  --color-deep-purple:    #6C3E8A;
+  --color-ivory-white:    #FAFAFA;
+  --color-status-active:   #507D67;
+  --color-status-suspended:#B25E61;
+  --color-dry-blood:      #8B0000;
+  --color-dry-blood-hover:#B22222;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TESTIGO OCULTO v2.0 — FORENSIC STATION DESIGN SYSTEM
+   Noir · Concrete · Cyberpunk · Investigation Board
+═══════════════════════════════════════════════════════════════ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
 :root {
   color-scheme: dark;
+
+  /* ── Forensic theme colors ─── */
+  --color-forensic-amber: #B5A27A;
+  --color-crt-green:      #4F6D56;
+  --color-deep-purple:    #6C3E8A;
+  --color-ivory-white:    #FAFAFA;
+
+  /* ── Core palette ─── */
+  --color-void:        #020204;
+  --color-base:        #060608;
+  --color-surface:     #0c0c10;
+  --color-surface-2:   #101016;
+  --color-concrete:    #0a0a0d;
+
+  /* ── Accent — Violeta Espectral ─── */
+  --color-accent:      #7c3aed;
+  --color-accent-dim:  rgba(124,58,237,0.12);
+  --color-accent-glow: rgba(124,58,237,0.22);
+
+  /* ── Signal — Verde Neón ─── */
+  --color-signal:      #22c55e;
+  --color-signal-dim:  rgba(34,197,94,0.10);
+
+  /* ── Danger — Rojo Difuso ─── */
+  --color-danger:      #ef4444;
+  --color-danger-dim:  rgba(239,68,68,0.08);
+
+  /* ── Text ─── */
+  --color-text-primary:   #eeeef2;
+  --color-text-secondary: #6b6b7a;
+  --color-text-muted:     #3a3a48;
+
+  /* ── Borders ─── */
+  --border-subtle:    rgba(255,255,255,0.04);
+  --border-dim:       rgba(255,255,255,0.07);
+  --border-accent:    rgba(124,58,237,0.22);
+  --border-signal:    rgba(34,197,94,0.18);
+  --border-top-bevel: rgba(255,255,255,0.08);
+
+  /* ── Timing curves ─── */
+  --ease-enter: cubic-bezier(0.25,1,0.5,1);
+  --ease-hover: cubic-bezier(0.4,0,0.2,1);
+  --ease-exit:  cubic-bezier(0.4,0,1,1);
+  --ease-snap:  cubic-bezier(0.34,1.56,0.64,1);
 }
+
+/* ── Base ───────────────────────────────────────────────────────── */
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
-  background-color: #0a0a0a; /* Negro profundo */
-  color: #e5e7eb; /* Gris claro para legibilidad */
-  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--color-void);
+  color: var(--color-text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
+
+/* ── Scrollbar personalizado ────────────────────────────────────── */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(124,58,237,0.25); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(124,58,237,0.45); }
+
+/* ═══════════════════════════════════════════════════════════════
+   SEMANTIC UTILITY CLASSES
+═══════════════════════════════════════════════════════════════ */
+.bg-primary   { background-color: var(--color-base); }
+.bg-surface   { background-color: var(--color-surface); }
+.bg-void      { background-color: var(--color-void); }
+.border-subtle { border-color: var(--border-subtle); }
+.border-accent { border-color: var(--border-accent); }
+.border-signal { border-color: var(--border-signal); }
+.text-accent   { color: #a78bfa; }
+.text-signal   { color: var(--color-signal); }
+.text-muted    { color: var(--color-text-secondary); }
+.text-whisper  { color: var(--color-text-muted); }
+
+/* ── Clases utilitarias forenses ─── */
+.sidebar-bunker-metal {
+  background-image: 
+    linear-gradient(180deg, rgba(30, 28, 25, 0.6) 0%, rgba(10, 10, 12, 0.8) 100%),
+    radial-gradient(circle at 10% 20%, rgba(181, 162, 122, 0.18) 0%, transparent 80%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.02), transparent 95%);
+  border-color: rgba(181, 162, 122, 0.15) !important;
+  box-shadow: 5px 0 30px rgba(0, 0, 0, 0.8);
+}
+.text-forensic-amber-tactical {
+  color: var(--color-forensic-amber) !important;
+  text-shadow: 0 0 5px rgba(181, 162, 122, 0.4);
+}
+.border-forensic-amber-dim {
+  border-color: rgba(181, 162, 122, 0.12) !important;
+}
+.border-gradient-h {
+  background: linear-gradient(90deg, var(--border-accent), transparent);
+}
+.timeline-line-gradient {
+  background: linear-gradient(to bottom, rgba(124,58,237,0.2), transparent);
+  min-height: 2rem;
+}
+.bunker-lamp-light {
+  background: radial-gradient(circle at 35% 45%, rgba(255, 252, 235, 0.22) 0%, rgba(10, 10, 10, 0.5) 40%, rgba(5, 5, 5, 0.9) 85%);
+  z-index: 0;
+}
+.consola-header-title {
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  background: linear-gradient(180deg, #f0f0f8 0%, rgba(240,240,248,0.4) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.btn-unlock-evidences {
+  padding: 12px 22px;
+  border-radius: 2px; /* rounded-sm */
+  background: #6C3E8A;
+  border: 1px solid rgba(108, 62, 138, 0.45);
+  box-shadow: 0 0 10px rgba(108, 62, 138, 0.2), 0 0 0 1px rgba(0,0,0,0.3);
+  transition: all 0.2s ease-in-out;
+}
+.btn-unlock-evidences:hover {
+  background: #583271 !important;
+  border-color: rgba(108, 62, 138, 0.6);
+  box-shadow: 0 0 15px rgba(108, 62, 138, 0.35), 0 0 0 1px rgba(0,0,0,0.3) !important;
+}
+
+@keyframes drawLine {
+  to { stroke-dashoffset: 0; }
+}
+
+.animate-forensic-trace {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: drawLine 2s ease-out forwards;
+}
+
+@keyframes terminal-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.cursor-terminal-blink::after {
+  content: '▋';
+  margin-left: 4px;
+  color: var(--color-forensic-amber);
+  animation: terminal-blink 1s step-end infinite;
+}
+
+.floating-player-panel {
+  background: rgba(5,5,12,0.97) !important;
+  backdrop-filter: blur(16px);
+  border-color: var(--border-accent) !important;
+  box-shadow: 0 -4px 40px rgba(124,58,237,0.12) !important;
+}
+.player-info-icon-wrapper {
+  background: var(--color-accent-dim) !important;
+  border: 1px solid var(--border-accent) !important;
+}
+.player-play-btn {
+  background: var(--color-accent) !important;
+  box-shadow: 0 0 20px rgba(124,58,237,0.3);
+}
+
+/* ── Gradientes de texto ─── */
+.text-gradient-violet {
+  background: linear-gradient(135deg, #c4b5fd 0%, #7c3aed 50%, #4c1d95 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.text-gradient-noir {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 40%, rgba(255,255,255,0) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.text-gradient-signal {
+  background: linear-gradient(135deg, #86efac 0%, #22c55e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CANVAS ATMOSFÉRICO — BUNKER FORENSE
+═══════════════════════════════════════════════════════════════ */
+
+/* Textura de concreto/metal desgastado usando noise CSS */
+.bg-forensic {
+  position: relative;
+  background-color: var(--color-void);
+  isolation: isolate;
+}
+
+/* Capa 1: Grid táctica + textura de concreto */
+.bg-forensic::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    /* Grid táctica atenuada */
+    linear-gradient(rgba(124,58,237,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,58,237,0.015) 1px, transparent 1px),
+    /* Venas de concreto — líneas diagonales finas */
+    repeating-linear-gradient(
+      -23deg,
+      transparent 0px, transparent 80px,
+      rgba(255,255,255,0.0045) 80px, rgba(255,255,255,0.0045) 81px
+    ),
+    repeating-linear-gradient(
+      67deg,
+      transparent 0px, transparent 120px,
+      rgba(255,255,255,0.003) 120px, rgba(255,255,255,0.003) 121px
+    );
+  background-size: 52px 52px, 52px 52px, 100% 100%, 100% 100%;
+}
+
+/* Capa 2: Iluminación de búnker — glow radial no lineal */
+.bg-forensic::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    /* Foco principal violeta superior-izquierdo */
+    radial-gradient(ellipse 70% 55% at 5% 0%, rgba(124,58,237,0.09) 0%, transparent 65%),
+    /* Destellos de partículas rojas difusas inferior-derecho */
+    radial-gradient(ellipse 50% 40% at 95% 100%, rgba(239,68,68,0.05) 0%, transparent 60%),
+    /* Partícula roja difusa centro-derecho */
+    radial-gradient(circle 200px at 85% 35%, rgba(220,38,38,0.03) 0%, transparent 70%),
+    /* Vignette hacia el negro absoluto */
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 30%, rgba(0,0,0,0.85) 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   GLASSMORPHISM — Ultra limpio
+═══════════════════════════════════════════════════════════════ */
+
+/* Card base: cristal ultra limpio con bisel físico */
+.glass-card {
+  background: rgba(8,8,12,0.82);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border: 1px solid var(--border-subtle);
+  border-top-color: var(--border-top-bevel);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.04) inset,
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 8px 48px rgba(0,0,0,0.5),
+    0 2px 8px rgba(0,0,0,0.4);
+}
+
+/* Card accent — borde violeta sutil */
+.glass-card-accent {
+  background: rgba(8,7,14,0.88);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--border-accent);
+  border-top-color: rgba(167,139,250,0.12);
+  box-shadow:
+    0 1px 0 rgba(124,58,237,0.06) inset,
+    0 0 0 1px rgba(0,0,0,0.6),
+    0 8px 40px rgba(124,58,237,0.07),
+    0 2px 8px rgba(0,0,0,0.5);
+}
+
+/* Card signal — borde verde sutil */
+.glass-card-signal {
+  background: rgba(5,10,7,0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-signal);
+  border-top-color: rgba(74,222,128,0.08);
+  box-shadow:
+    0 1px 0 rgba(34,197,94,0.04) inset,
+    0 0 0 1px rgba(0,0,0,0.6),
+    0 8px 32px rgba(34,197,94,0.05);
+}
+
+/* Variante ultra-oscura para zonas de espacio negativo */
+.glass-void {
+  background: rgba(2,2,4,0.92);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255,255,255,0.03);
+  border-top-color: rgba(255,255,255,0.06);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 16px 64px rgba(0,0,0,0.7);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TARJETAS MANILA — Estética expediente físico
+═══════════════════════════════════════════════════════════════ */
+
+/* Cinta de casete/expediente en la esquina superior */
+.manila-tape::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 20px;
+  width: 48px;
+  height: 5px;
+  background: rgba(253,224,71,0.12);
+  border-bottom-left-radius: 2px;
+  border-bottom-right-radius: 2px;
+  border: 1px solid rgba(253,224,71,0.07);
+  border-top: none;
+}
+
+/* Patrón de hatch para expedientes clasificados */
+.hatch-classified {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(124,58,237,0.035) 0, rgba(124,58,237,0.035) 1px,
+    transparent 0, transparent 50%
+  );
+  background-size: 7px 7px;
+}
+
+/* Sello CLASIFICADO */
+.stamp-classified::after {
+  content: 'CLASIFICADO';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: rgba(124,58,237,0.35);
+  border: 1px solid rgba(124,58,237,0.2);
+  padding: 2px 5px;
+  border-radius: 2px;
+  transform: rotate(2deg);
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MICRO-INTERACCIONES Y FÍSICA
+═══════════════════════════════════════════════════════════════ */
+
+.card-interactive {
+  transition:
+    transform 0.4s var(--ease-enter),
+    box-shadow 0.4s var(--ease-enter),
+    border-color 0.2s var(--ease-hover);
+  will-change: transform;
+}
+
+.card-interactive:hover {
+  transform: translateY(-4px) scale(1.012);
+}
+
+.card-interactive:active {
+  transform: translateY(0) scale(0.98);
+  transition-duration: 0.1s;
+}
+
+/* Glow violeta trasero al hover */
+.card-glow-hover:hover {
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.04) inset,
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 16px 56px rgba(124,58,237,0.14),
+    0 4px 16px rgba(0,0,0,0.5);
+}
+
+/* Glow verde trasero al hover */
+.card-glow-signal:hover {
+  box-shadow:
+    0 1px 0 rgba(34,197,94,0.04) inset,
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 16px 48px rgba(34,197,94,0.11),
+    0 4px 12px rgba(0,0,0,0.4);
+}
+
+/* Focus ring estilizado */
+.focus-forensic:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px #7c3aed, 0 0 0 3px rgba(124,58,237,0.18);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TIMELINE VERTICAL
+═══════════════════════════════════════════════════════════════ */
+.timeline-thread::before {
+  content: '';
+  position: absolute;
+  left: 7px; top: 18px; bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, rgba(124,58,237,0.25) 0%, transparent 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HERO — TÍTULO DOMINANTE
+═══════════════════════════════════════════════════════════════ */
+
+.hero-title-massive {
+  font-size: clamp(3.5rem, 8vw, 7rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+  text-transform: uppercase;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SCANLINES + HELPERS VISUALES
+═══════════════════════════════════════════════════════════════ */
+.scanlines {
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255,255,255,0.011) 0px, rgba(255,255,255,0.011) 1px,
+    transparent 1px, transparent 3px
+  );
+}
+
+/* Barra de estado activa (rojo) */
+.signal-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  box-shadow: 0 0 6px 2px rgba(239,68,68,0.4);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   KEYFRAMES
+═══════════════════════════════════════════════════════════════ */
+@keyframes signal-pulse {
+  0%, 100% { opacity:1; transform:scale(1);    box-shadow:0 0 6px 2px rgba(239,68,68,0.4); }
+  50%       { opacity:0.5; transform:scale(0.8); box-shadow:0 0 2px 1px rgba(239,68,68,0.2); }
+}
+@keyframes radar-ring {
+  0%   { transform:scale(0.5); opacity:0.5; }
+  100% { transform:scale(2.4); opacity:0;   }
+}
+@keyframes glitch-x {
+  0%,88%,100% { transform:translateX(0) skewX(0deg); }
+  91%          { transform:translateX(4px) skewX(-1deg); }
+  94%          { transform:translateX(-3px) skewX(0.5deg); }
+  97%          { transform:translateX(2px) skewX(0deg); }
+}
+@keyframes fade-up {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0);    }
+}
+@keyframes waveform-bar {
+  0%,100% { transform:scaleY(0.3); }
+  50%     { transform:scaleY(1);   }
+}
+@keyframes ambient-particle {
+  0%,100% { transform:translateY(0) scale(1);  opacity:0.03; }
+  50%     { transform:translateY(-20px) scale(1.1); opacity:0.06; }
+}
+
+.animate-signal-pulse  { animation: signal-pulse  2s ease-in-out infinite; }
+.animate-radar-ring    { animation: radar-ring    2.4s ease-out   infinite; }
+.animate-glitch        { animation: glitch-x      5s ease         infinite; }
+.animate-fade-up       { animation: fade-up       0.5s var(--ease-enter) both; }
+.animate-waveform      { animation: waveform-bar  1.3s ease-in-out infinite; }

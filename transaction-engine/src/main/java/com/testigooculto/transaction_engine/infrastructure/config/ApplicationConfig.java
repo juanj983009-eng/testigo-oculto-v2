@@ -11,7 +11,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import com.testigooculto.transaction_engine.domain.repository.AccountRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,14 +22,21 @@ public class ApplicationConfig {
     private final AccountRepository repository;
 
     /**
-     * Retorna el Account directamente porque ya implementa UserDetails.
-     * NO usar User.builder() aquí — ese wrapper descarta el estado real de la entidad
-     * y provoca inconsistencias en el flujo de autenticación.
+     * Retorna un UserDetails estándar de Spring Security adaptando los datos
+     * del modelo de dominio Account para desacoplar el core de la seguridad.
      */
     @Bean
     public UserDetailsService userDetailsService() {
-        return username -> repository.findByOwnerName(username)
-                .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
+        return username -> {
+            var account = repository.findByOwnerName(username)
+                    .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
+            String role = username.equalsIgnoreCase("admin") ? "ADMIN" : "USER";
+            return org.springframework.security.core.userdetails.User.builder()
+                    .username(account.getOwnerName())
+                    .password(account.getPassword())
+                    .roles(role)
+                    .build();
+        };
     }
 
     /**
