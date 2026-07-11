@@ -30,8 +30,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://vortex_db:5432/${POSTGRES_DB:-vortex_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-user_testigo}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-password_oculto}
-      JWT_SECRET: ${JWT_SECRET:-thaleon_secret_key_2026_un_pilar_para_mi_familia_excelencia}
-      APP_PODCAST_STORAGE_DIR: /app/podcast-audio
+      JWT_SECRET: ${JWT_SECRET}
+      APP_PODCAST_STORAGE_DIR: ./podcast-audio
     networks:
       - testigo_net
     volumes:

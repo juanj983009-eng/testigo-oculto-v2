@@ -34,6 +34,13 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        if (repository.count() > 0) {
+            System.out.println("----------------------------------------------");
+            System.out.println("--- PERSISTENCIA DETECTADA: SEMILLAS PRESERVADAS ---");
+            System.out.println("----------------------------------------------");
+            return;
+        }
+
         // Reset de semillas limpio
         try {
             auditLogRepositoryJpa.deleteAllInBatch();
@@ -53,6 +60,7 @@ public class DataInitializer implements CommandLineRunner {
                 .ownerName("juan")
                 .password(passwordEncoder.encode("123"))
                 .balance(new BigDecimal("1000.00"))
+                .role("USER")
                 .build();
 
         // Cuenta de destino para pruebas (Testigo)
@@ -61,6 +69,7 @@ public class DataInitializer implements CommandLineRunner {
                 .ownerName("testigo")
                 .password(passwordEncoder.encode("456"))
                 .balance(new BigDecimal("500.00"))
+                .role("USER")
                 .build();
 
         // Cuenta de Administrador (admin)
@@ -69,6 +78,7 @@ public class DataInitializer implements CommandLineRunner {
                 .ownerName("admin")
                 .password(passwordEncoder.encode("admin"))
                 .balance(new BigDecimal("9999.00"))
+                .role("ADMIN")
                 .build();
 
         repository.save(juan);

@@ -30,7 +30,7 @@ public class ApplicationConfig {
         return username -> {
             var account = repository.findByOwnerName(username)
                     .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
-            String role = username.equalsIgnoreCase("admin") ? "ADMIN" : "USER";
+            String role = account.getRole() != null ? account.getRole() : "USER";
             return org.springframework.security.core.userdetails.User.builder()
                     .username(account.getOwnerName())
                     .password(account.getPassword())

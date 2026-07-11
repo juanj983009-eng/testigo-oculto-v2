@@ -9,4 +9,5 @@ public interface TransactionRepository {
     Transaction save(Transaction transaction);
     Page<Transaction> findAllByAccountIdOrToAccountIdOrderByCreatedAtDesc(UUID accountId, UUID toAccountId, Pageable pageable);
     boolean existsByAccountIdAndToAccountId(UUID accountId, UUID toAccountId);
+    long count();
 }

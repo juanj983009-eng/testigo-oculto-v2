@@ -1,17 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import PodcastUploader from '../../PodcastUploader';
 import UserManagement from './UserManagement';
+import api from '../../../api/api';
 
-export default function AdminSection({ episodes, onUploadSuccess, users, onToggleStatus }) {
-  // Cuadrante 2: Gestión de Episodios
+export default function AdminSection({ episodes, onUploadSuccess, users, onToggleStatus, metrics }) {
   const [showUploader, setShowUploader] = useState(false);
+  const [editingEp,  setEditingEp]   = useState(null);
+  const [editCost,   setEditCost]    = useState('');
+  const [editPrem,   setEditPrem]    = useState(false);
+  const [editSaving, setEditSaving]  = useState(false);
+  const [editError,  setEditError]   = useState('');
 
-  // Cuadrante 4: Configuración del Sistema
+  const openEdit = (ep) => {
+    setEditingEp(ep);
+    setEditCost(String(ep.esenciaCost ?? ep.cost ?? '0'));
+    setEditPrem(ep.isPremium ?? false);
+    setEditError('');
+  };
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    setEditSaving(true);
+    setEditError('');
+    try {
+      await api.put(`/admin/episodes/${editingEp.id}`, {
+        cost: parseFloat(editCost),
+        isPremium: editPrem,
+      });
+      onUploadSuccess();
+      setEditingEp(null);
+    } catch (err) {
+      setEditError(err.response?.data?.message || 'Error al guardar los cambios.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const [banner, setBanner] = useState('hero_official_noir_banner.png');
   const [socialLinks, setSocialLinks] = useState('https://twitter.com/testigooculto');
   const [configSaved, setConfigSaved] = useState(false);
 
-  // Estado para gatillar la animación de trazado forense al montar/cambiar de pestaña
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -106,14 +134,14 @@ export default function AdminSection({ episodes, onUploadSuccess, users, onToggl
                              <div className="inline-flex gap-1.5 justify-end">
                                <button 
                                  type="button"
-                                 onClick={() => alert(`EDITANDO CASO: ${ep.title}`)}
+                                 onClick={() => openEdit(ep)}
                                  className="px-1.5 py-0.5 border border-white/[0.05] hover:border-[#6C3E8A]/30 text-zinc-500 hover:text-zinc-200 text-[9px] font-mono rounded-sm transition-colors cursor-pointer"
                                >
                                  EDITAR
                                </button>
                                <button 
                                  type="button"
-                                 onClick={() => alert(`ARCHIVANDO CASO: ${ep.title}`)}
+                                 onClick={() => openEdit(ep)}
                                  className="px-1.5 py-0.5 border border-white/[0.05] hover:border-rose-500/20 text-zinc-500 hover:text-rose-400 text-[9px] font-mono rounded-sm transition-colors cursor-pointer"
                                >
                                  ARCHIVAR
@@ -137,6 +165,67 @@ export default function AdminSection({ episodes, onUploadSuccess, users, onToggl
           )}
         </div>
 
+      {editingEp && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md"
+          onClick={(e) => e.target === e.currentTarget && setEditingEp(null)}
+        >
+          <div className="w-full max-w-sm bg-zinc-950/95 border border-zinc-700/60 rounded-sm shadow-2xl p-6 animate-fade-up">
+            <div className="flex items-center justify-between mb-5 border-b border-white/[0.05] pb-4">
+              <div>
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-100">EDITAR CASO</h3>
+                <p className="font-mono text-[9px] text-zinc-500 mt-0.5 truncate max-w-[220px]">{editingEp.title}</p>
+              </div>
+              <button type="button" onClick={() => setEditingEp(null)} className="text-zinc-600 hover:text-zinc-100 transition-colors cursor-pointer text-lg leading-none">✕</button>
+            </div>
+
+            <form onSubmit={saveEdit} className="space-y-4">
+              <div>
+                <label className="block font-mono text-[10px] text-zinc-400 uppercase tracking-wider mb-1.5">CRÉDITOS (ESN)</label>
+                <input
+                  type="number" step="0.01" min="0" required
+                  value={editCost}
+                  onChange={(e) => setEditCost(e.target.value)}
+                  className="w-full bg-black/50 border border-zinc-800 text-zinc-200 font-mono text-xs rounded-sm px-3 py-2.5 focus:border-[#6C3E8A]/50 focus:outline-none transition-colors"
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  id="edit-premium-toggle"
+                  type="checkbox"
+                  checked={editPrem}
+                  onChange={(e) => setEditPrem(e.target.checked)}
+                  className="w-4 h-4 accent-purple-600 cursor-pointer"
+                />
+                <label htmlFor="edit-premium-toggle" className="font-mono text-[10px] text-zinc-400 uppercase tracking-wider cursor-pointer select-none">EPISODIO PREMIUM</label>
+              </div>
+
+              {editError && (
+                <p className="text-rose-400 font-mono text-[10px]">{editError}</p>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="flex-1 py-2.5 bg-[#6C3E8A] hover:bg-[#583271] text-white font-mono text-[10px] uppercase tracking-wider rounded-sm transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {editSaving ? 'GUARDANDO...' : 'CONFIRMAR'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingEp(null)}
+                  className="px-4 py-2.5 border border-zinc-700 hover:border-zinc-500 text-zinc-400 hover:text-zinc-200 font-mono text-[10px] uppercase tracking-wider rounded-sm transition-colors cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
         {/* CUADRANTE 3: ANÁLISIS DE ACTIVIDAD */}
         <div className="bg-black/40 backdrop-blur-md border border-zinc-700/60 shadow-[0_15px_60px_-15px_rgba(0,0,0,0.9)] p-4 rounded-sm flex flex-col justify-between min-h-[380px]">
           <div>
@@ -149,6 +238,25 @@ export default function AdminSection({ episodes, onUploadSuccess, users, onToggl
             </div>
 
             <div className="space-y-6">
+              {/* Métricas Reales del Backend */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-black/60 border border-zinc-800/80 p-3 rounded-sm">
+                  <span className="block text-[8px] font-mono text-zinc-500 uppercase">Total Operadores</span>
+                  <span className="text-sm font-bold font-mono text-[#6C3E8A]">{metrics?.totalUsers ?? '0'}</span>
+                </div>
+                <div className="bg-black/60 border border-zinc-800/80 p-3 rounded-sm">
+                  <span className="block text-[8px] font-mono text-zinc-500 uppercase">Esencia Circulante</span>
+                  <span className="text-sm font-bold font-mono text-[#6C3E8A]">{metrics?.totalEssence ? `${parseFloat(metrics.totalEssence).toFixed(2)} ESN` : '0.00'}</span>
+                </div>
+                <div className="bg-black/60 border border-zinc-800/80 p-3 rounded-sm">
+                  <span className="block text-[8px] font-mono text-zinc-500 uppercase">Transacciones Totales</span>
+                  <span className="text-sm font-bold font-mono text-[#6C3E8A]">{metrics?.totalTransactions ?? '0'}</span>
+                </div>
+                <div className="bg-black/60 border border-zinc-800/80 p-3 rounded-sm">
+                  <span className="block text-[8px] font-mono text-zinc-500 uppercase">Evidencias Desbloqueadas</span>
+                  <span className="text-sm font-bold font-mono text-[#6C3E8A]">{metrics?.totalUnlocks ?? '0'}</span>
+                </div>
+              </div>
               {/* Gráfico 1: Vistas Semanales */}
               <div>
                 <div className="flex justify-between items-center mb-1">

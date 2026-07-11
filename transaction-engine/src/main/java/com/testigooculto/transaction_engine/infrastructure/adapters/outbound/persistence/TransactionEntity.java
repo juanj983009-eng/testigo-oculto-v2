@@ -40,7 +40,8 @@ public class TransactionEntity {
     private UUID toAccountId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "to_account_id", insertable = false, updatable = false)
+    @JoinColumn(name = "to_account_id", insertable = false, updatable = false, foreignKey = @jakarta.persistence.ForeignKey(jakarta.persistence.ConstraintMode.NO_CONSTRAINT))
+    @org.hibernate.annotations.NotFound(action = org.hibernate.annotations.NotFoundAction.IGNORE)
     private AccountEntity toAccount;
 
     @Column(nullable = false, precision = 19, scale = 4)

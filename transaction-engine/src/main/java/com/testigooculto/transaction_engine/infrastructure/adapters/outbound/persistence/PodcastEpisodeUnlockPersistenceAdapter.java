@@ -24,4 +24,9 @@ public class PodcastEpisodeUnlockPersistenceAdapter implements PodcastEpisodeUnl
     public boolean isEpisodeUnlocked(UUID accountId, UUID episodeId) {
         return springDataPodcastEpisodeUnlockRepository.existsByAccountIdAndEpisodeId(accountId, episodeId);
     }
+
+    @Override
+    public long count() {
+        return springDataPodcastEpisodeUnlockRepository.count();
+    }
 }

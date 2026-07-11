@@ -17,6 +17,7 @@ import lombok.Setter;
 @Builder
 public class TransactionResponseDTO {
     private UUID id;
+    private UUID toAccountId;
     private BigDecimal amount;
     private LocalDateTime createdAt;
     private String counterpartName;

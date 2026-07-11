@@ -16,4 +16,6 @@ public class PodcastEpisode {
     private final String audioPath;
     private final BigDecimal cost;
     private final boolean isPremium;
+    @Builder.Default
+    private final boolean unlocked = false;
 }

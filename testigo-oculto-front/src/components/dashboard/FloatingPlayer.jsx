@@ -21,6 +21,7 @@ export default function FloatingPlayer({ episode, token, onClose }) {
   useEffect(() => {
     if (!containerRef.current || !episode) return;
     setErrorMsg('');
+    let destroyed = false;
     const ws = WaveSurfer.create({
       container: containerRef.current,
       waveColor: 'rgba(124,58,237,0.35)',
@@ -30,16 +31,23 @@ export default function FloatingPlayer({ episode, token, onClose }) {
       url: `/api/episodes/stream/${episode.id}?token=${token}`,
     });
     waveSurferRef.current = ws;
-    ws.on('play',         ()  => setIsPlaying(true));
-    ws.on('pause',        ()  => setIsPlaying(false));
-    ws.on('ready',        ()  => { setDuration(ws.getDuration()); ws.setVolume(volume); ws.play(); });
-    ws.on('audioprocess', ()  => setCurrentTime(ws.getCurrentTime()));
-    ws.on('interaction',  ()  => setCurrentTime(ws.getCurrentTime()));
+    ws.on('play',         ()  => { if (!destroyed) setIsPlaying(true); });
+    ws.on('pause',        ()  => { if (!destroyed) setIsPlaying(false); });
+    ws.on('ready',        ()  => { if (!destroyed) { setDuration(ws.getDuration()); ws.setVolume(volume); ws.play(); } });
+    ws.on('audioprocess', ()  => { if (!destroyed) setCurrentTime(ws.getCurrentTime()); });
+    ws.on('interaction',  ()  => { if (!destroyed) setCurrentTime(ws.getCurrentTime()); });
     ws.on('error',        (e) => {
+      if (destroyed) return;
+      const msg = (e?.message ?? String(e)).toLowerCase();
+      if (msg.includes('abort')) {
+        console.warn('WaveSurfer: carga interrumpida por desmontaje del componente.');
+        return;
+      }
       console.error('WaveSurfer error:', e);
       setErrorMsg('Error al conectar con la frecuencia de audio. Las sombras bloquean la señal.');
     });
     return () => {
+      destroyed = true;
       waveSurferRef.current = null;
       ws.destroy();
     };

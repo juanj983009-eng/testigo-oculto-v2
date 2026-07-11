@@ -35,4 +35,16 @@ public class PodcastEpisodePersistenceAdapter implements PodcastEpisodeRepositor
                 .map(mapper::toDomain)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public PodcastEpisode update(PodcastEpisode episode) {
+        PodcastEpisodeEntity entity = springDataRepository.findById(episode.getId())
+                .orElseThrow(() -> new RuntimeException("Episodio no encontrado con ID: " + episode.getId()));
+        entity.setCost(episode.getCost());
+        entity.setPremium(episode.isPremium());
+        entity.setTitle(episode.getTitle());
+        entity.setDescription(episode.getDescription());
+        PodcastEpisodeEntity saved = springDataRepository.save(entity);
+        return mapper.toDomain(saved);
+    }
 }

@@ -51,12 +51,13 @@ public class TransactionService {
                         
                         String counterpartName;
                         if (isEgreso) {
-                                if (t.getToAccount() != null) {
+                                var episodeOpt = podcastEpisodeRepository.findById(t.getToAccountId());
+                                if (episodeOpt.isPresent()) {
+                                        counterpartName = episodeOpt.get().getTitle();
+                                } else if (t.getToAccount() != null) {
                                         counterpartName = t.getToAccount().getOwnerName();
                                 } else {
-                                        counterpartName = podcastEpisodeRepository.findById(t.getToAccountId())
-                                                        .map(PodcastEpisode::getTitle)
-                                                        .orElse("Episodio Desbloqueado");
+                                        counterpartName = "Episodio Desbloqueado";
                                 }
                         } else {
                                 counterpartName = t.getAccount().getOwnerName();
@@ -64,6 +65,7 @@ public class TransactionService {
 
                         return TransactionResponseDTO.builder()
                                         .id(t.getId())
+                                        .toAccountId(t.getToAccountId())
                                         .amount(t.getAmount())
                                         .createdAt(t.getCreatedAt())
                                         .counterpartName(counterpartName)
@@ -76,13 +78,16 @@ public class TransactionService {
         @Retry(name = "transferRetry", fallbackMethod = "transferFallback")
         public void transfer(String senderUsername, UUID toId, BigDecimal amount) {
                 // 0. Validaciones de entrada estrictas (fail-fast)
-                if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                boolean isEpisode = podcastEpisodeRepository.findById(toId).isPresent();
+                if (amount == null || (isEpisode ? amount.compareTo(BigDecimal.ZERO) < 0 : amount.compareTo(BigDecimal.ZERO) <= 0)) {
                         throw new BusinessException(
                                          "El monto de la transferencia debe ser mayor a cero. La esencia no fluye en el vacío.");
                 }
 
                 // 0.5. Si el destinatario es un episodio de podcast, ejecutamos el flujo de desbloqueo
-                if (podcastEpisodeRepository.findById(toId).isPresent()) {
+                PodcastEpisode episode = podcastEpisodeRepository.findById(toId).orElse(null);
+                if (episode != null) {
+                        BigDecimal cost = episode.getCost();
                         podcastEpisodeService.unlockEpisode(senderUsername, toId);
 
                         // Registrar la transacción para mantener el historial del frontend
@@ -92,38 +97,54 @@ public class TransactionService {
                         Transaction record = Transaction.builder()
                                         .account(sender)
                                         .toAccountId(toId)
-                                        .amount(amount)
+                                        .amount(cost)
                                         .build();
 
                         transactionRepository.save(record);
                         return;
                 }
 
-                // 1. Validaciones de existencia con bloqueo pesimista
-                Account sender = accountRepository.findByOwnerNameForUpdate(senderUsername)
+                // 1. Obtener la cuenta origen sin bloquear para extraer el ID
+                Account senderInfo = accountRepository.findByOwnerName(senderUsername)
                                 .orElseThrow(() -> new AccountNotFoundException(
                                                  "La cuenta de origen no existe en las sombras."));
 
-                Account receiver = accountRepository.findByIdForUpdate(toId)
-                                .orElseThrow(() -> new AccountNotFoundException(
-                                                 "La cuenta de destino se ha desvanecido o no existe."));
-
-                if (sender.getId().equals(toId)) {
+                UUID senderId = senderInfo.getId();
+                if (senderId.equals(toId)) {
                         throw new BusinessException(
                                          "El emisor y el receptor no pueden ser la misma cuenta. No puedes transferirte a ti mismo.");
                 }
 
-                // 2. REGLA DE NEGOCIO: Validación de saldo
+                // 2. Adquirir bloqueos pesimistas en orden determinista de ID para evitar Deadlocks
+                Account sender;
+                Account receiver;
+                if (senderId.compareTo(toId) < 0) {
+                        sender = accountRepository.findByIdForUpdate(senderId)
+                                        .orElseThrow(() -> new AccountNotFoundException(
+                                                         "La cuenta de origen no existe en las sombras."));
+                        receiver = accountRepository.findByIdForUpdate(toId)
+                                        .orElseThrow(() -> new AccountNotFoundException(
+                                                         "La cuenta de destino se ha desvanecido o no existe."));
+                } else {
+                        receiver = accountRepository.findByIdForUpdate(toId)
+                                        .orElseThrow(() -> new AccountNotFoundException(
+                                                         "La cuenta de destino se ha desvanecido o no existe."));
+                        sender = accountRepository.findByIdForUpdate(senderId)
+                                        .orElseThrow(() -> new AccountNotFoundException(
+                                                         "La cuenta de origen no existe en las sombras."));
+                }
+
+                // 3. REGLA DE NEGOCIO: Validación de saldo
                 if (sender.getBalance().compareTo(amount) < 0) {
                         throw new InsufficientBalanceException(
                                          "Saldo insuficiente. No tienes suficiente esencia para esta transferencia.");
                 }
 
-                // 3. Ejecución de la lógica
+                // 4. Ejecución de la lógica
                 sender.withdraw(amount);
                 receiver.deposit(amount);
 
-                // 4. Persistencia
+                // 5. Persistencia
                 accountRepository.save(sender);
                 accountRepository.save(receiver);
 

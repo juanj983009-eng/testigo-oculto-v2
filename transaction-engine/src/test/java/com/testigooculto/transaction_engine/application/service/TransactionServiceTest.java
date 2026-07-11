@@ -25,9 +25,11 @@ import com.testigooculto.transaction_engine.domain.exception.BusinessException;
 import com.testigooculto.transaction_engine.domain.exception.InsufficientBalanceException;
 import com.testigooculto.transaction_engine.domain.model.Account;
 import com.testigooculto.transaction_engine.domain.model.Transaction;
+import com.testigooculto.transaction_engine.domain.model.PodcastEpisode;
 import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
 import com.testigooculto.transaction_engine.domain.ports.outbound.TransactionRepository;
 import com.testigooculto.transaction_engine.domain.ports.outbound.AuditLogRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.PodcastEpisodeRepository;
 
 /**
  * Suite de pruebas unitarias para TransactionService.
@@ -48,6 +50,12 @@ class TransactionServiceTest {
     @Mock
     private AuditLogRepository auditLogRepository;
 
+    @Mock
+    private PodcastEpisodeRepository podcastEpisodeRepository;
+
+    @Mock
+    private PodcastEpisodeService podcastEpisodeService;
+
     @InjectMocks
     private TransactionService transactionService;
 
@@ -58,8 +66,8 @@ class TransactionServiceTest {
 
     @BeforeEach
     void setUp() {
-        fromId = UUID.randomUUID();
-        toId   = UUID.randomUUID();
+        fromId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        toId   = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
         fromAccount = Account.builder()
                 .id(fromId)
@@ -83,7 +91,9 @@ class TransactionServiceTest {
     void shouldTransferMoneySuccessfully() {
         // Arrange
         Transaction mockTx = Transaction.builder().id(UUID.randomUUID()).build();
-        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(podcastEpisodeRepository.findById(toId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerName("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(fromId)).thenReturn(Optional.of(fromAccount));
         when(accountRepository.findByIdForUpdate(toId)).thenReturn(Optional.of(toAccount));
         when(transactionRepository.save(any(Transaction.class))).thenReturn(mockTx);
 
@@ -110,7 +120,9 @@ class TransactionServiceTest {
     @DisplayName("❌ Debe lanzar InsufficientBalanceException por saldo insuficiente")
     void shouldThrowInsufficientBalanceExceptionWhenInsufficientBalance() {
         // Arrange — fromAccount tiene solo 1000, intentamos transferir 1500
-        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        when(podcastEpisodeRepository.findById(toId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerName("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(fromId)).thenReturn(Optional.of(fromAccount));
         when(accountRepository.findByIdForUpdate(toId)).thenReturn(Optional.of(toAccount));
 
         // Act & Assert
@@ -130,7 +142,8 @@ class TransactionServiceTest {
     @DisplayName("❌ Debe lanzar AccountNotFoundException cuando la cuenta emisora no existe")
     void shouldThrowAccountNotFoundExceptionWhenSenderAccountDoesNotExist() {
         // Arrange — el repositorio devuelve vacío para el emisor
-        when(accountRepository.findByOwnerNameForUpdate("phantom")).thenReturn(Optional.empty());
+        when(podcastEpisodeRepository.findById(toId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerName("phantom")).thenReturn(Optional.empty());
 
         // Act & Assert
         AccountNotFoundException exception = assertThrows(AccountNotFoundException.class, () ->
@@ -149,8 +162,10 @@ class TransactionServiceTest {
     @DisplayName("❌ Debe lanzar AccountNotFoundException cuando la cuenta receptora no existe")
     void shouldThrowAccountNotFoundExceptionWhenReceiverAccountDoesNotExist() {
         // Arrange — emisor existe, receptor no
-        UUID ghostId = UUID.randomUUID();
-        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        UUID ghostId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        when(podcastEpisodeRepository.findById(ghostId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerName("Juan")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findByIdForUpdate(fromId)).thenReturn(Optional.of(fromAccount));
         when(accountRepository.findByIdForUpdate(ghostId)).thenReturn(Optional.empty());
 
         // Act & Assert
@@ -184,7 +199,7 @@ class TransactionServiceTest {
                 "El mensaje debe indicar que el monto debe ser mayor a cero");
 
         // Verify — nunca se consulta el repositorio para montos inválidos
-        verify(accountRepository, never()).findByOwnerNameForUpdate(any(String.class));
+        verify(accountRepository, never()).findByOwnerName(any(String.class));
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
         verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
@@ -194,8 +209,8 @@ class TransactionServiceTest {
     @DisplayName("❌ Debe lanzar BusinessException cuando emisor y receptor son la misma cuenta")
     void shouldThrowBusinessExceptionWhenSenderEqualsReceiver() {
         // Arrange
-        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
-        when(accountRepository.findByIdForUpdate(fromId)).thenReturn(Optional.of(fromAccount));
+        when(podcastEpisodeRepository.findById(fromId)).thenReturn(Optional.empty());
+        when(accountRepository.findByOwnerName("Juan")).thenReturn(Optional.of(fromAccount));
 
         // Act & Assert — mismo UUID para ambos
         BusinessException exception = assertThrows(BusinessException.class, () ->
@@ -208,5 +223,34 @@ class TransactionServiceTest {
         verify(accountRepository, never()).save(any(Account.class));
         verify(transactionRepository, never()).save(any(Transaction.class));
         verify(auditLogRepository, never()).log(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("✅ Debe desbloquear un episodio de podcast usando el costo del episodio")
+    void shouldUnlockEpisodeSuccessfullyUsingEpisodeCost() {
+        // Arrange
+        UUID episodeId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+        PodcastEpisode mockEpisode = PodcastEpisode.builder()
+                .id(episodeId)
+                .cost(new BigDecimal("150.00"))
+                .title("Caso 101: Voces del Subsuelo")
+                .isPremium(true)
+                .build();
+
+        when(podcastEpisodeRepository.findById(episodeId)).thenReturn(Optional.of(mockEpisode));
+        when(accountRepository.findByOwnerNameForUpdate("Juan")).thenReturn(Optional.of(fromAccount));
+        Transaction mockTx = Transaction.builder().id(UUID.randomUUID()).build();
+        when(transactionRepository.save(any(Transaction.class))).thenReturn(mockTx);
+
+        // Act
+        // El frontend o API envía amount=200.00, pero se debe usar el costo real de 150.00
+        transactionService.transfer("Juan", episodeId, new BigDecimal("200.00"));
+
+        // Verify
+        verify(podcastEpisodeService, times(1)).unlockEpisode("Juan", episodeId);
+        org.mockito.ArgumentCaptor<Transaction> txCaptor = org.mockito.ArgumentCaptor.forClass(Transaction.class);
+        verify(transactionRepository, times(1)).save(txCaptor.capture());
+        assertEquals(new BigDecimal("150.00"), txCaptor.getValue().getAmount(),
+                "La transacción registrada debe reflejar el costo del episodio (150.00), no el input del request");
     }
 }

@@ -49,4 +49,11 @@ public class AccountPersistenceAdapter implements AccountRepository {
     public long count() {
         return springDataAccountRepository.count();
     }
+
+    @Override
+    public java.util.List<Account> findAll() {
+        return springDataAccountRepository.findAll().stream()
+                .map(mapper::toDomain)
+                .collect(java.util.stream.Collectors.toList());
+    }
 }

@@ -11,4 +11,5 @@ public interface AccountRepository {
     Optional<Account> findByOwnerNameForUpdate(String ownerName);
     Account save(Account account);
     long count();
+    java.util.List<Account> findAll();
 }

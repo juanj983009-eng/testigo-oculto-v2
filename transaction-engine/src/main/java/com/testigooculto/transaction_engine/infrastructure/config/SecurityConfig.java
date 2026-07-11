@@ -34,7 +34,9 @@ public class SecurityConfig {
                                 // 3. Gestión de permisos
                                 .authorizeHttpRequests(auth -> auth
                                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                                .requestMatchers("/api/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                                                .requestMatchers("/api/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/api/episodes/stream/**").permitAll()
+                                                .requestMatchers("/api/transactions/**").hasAnyRole("USER", "ADMIN")
+                                                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                                                 .anyRequest().authenticated())
                                 // 4. Sesión sin estado
                                 .sessionManagement(session -> session

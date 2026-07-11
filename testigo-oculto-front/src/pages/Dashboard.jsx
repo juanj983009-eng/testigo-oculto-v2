@@ -9,8 +9,8 @@ import TransferModal from '../components/dashboard/TransferModal';
 import FloatingPlayer from '../components/dashboard/FloatingPlayer';
 import MobileNav from '../components/dashboard/MobileNav';
 import AdminSection from '../components/dashboard/AdminSection/AdminSection';
-import boardBackground from '../assets/board_background.png';
-import portadaImg from '../assets/portada.png';
+import boardBackground from '../assets/board_background.webp';
+import portadaImg from '../assets/portada.webp';
 import { Play, Pause, Unlock } from 'lucide-react';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -44,7 +44,7 @@ function DashboardPage() {
     // Filtros
     CATEGORIES, selectedCategory, setSelectedCategory, searchTerm, setSearchTerm,
     // Datos de administración
-    users, handleToggleUserStatus,
+    users, metrics, handleToggleUserStatus,
     // UI
     loading, activeTab, setActiveTab, modalOpen, prefilledCase,
     // Handlers
@@ -122,6 +122,7 @@ function DashboardPage() {
                 onUploadSuccess={() => fetchData(0)} 
                 users={users}
                 onToggleStatus={handleToggleUserStatus}
+                metrics={metrics}
               />
             </div>
 
@@ -129,6 +130,7 @@ function DashboardPage() {
             <div className="flex-1 min-h-0 animate-fade-up">
               <FullHistoryView
                 transactions={account.transactions}
+                episodes={allEpisodes}
                 loading={loading}
                 pagination={pagination}
                 onPageChange={handlePageChange}
@@ -146,6 +148,7 @@ function DashboardPage() {
                   src={portadaImg} 
                   alt="Portada Testigo Oculto" 
                   className="absolute inset-0 w-full h-full object-cover z-0 filter brightness-[0.7] contrast-[1.1]" 
+                  loading="lazy"
                 />
                 
                 {/* Capa de Degradado (Vignette) */}

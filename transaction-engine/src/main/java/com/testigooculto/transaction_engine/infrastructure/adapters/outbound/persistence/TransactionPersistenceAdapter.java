@@ -32,4 +32,9 @@ public class TransactionPersistenceAdapter implements TransactionRepository {
     public boolean existsByAccountIdAndToAccountId(UUID accountId, UUID toAccountId) {
         return springDataTransactionRepository.existsByAccountIdAndToAccountId(accountId, toAccountId);
     }
+
+    @Override
+    public long count() {
+        return springDataTransactionRepository.count();
+    }
 }

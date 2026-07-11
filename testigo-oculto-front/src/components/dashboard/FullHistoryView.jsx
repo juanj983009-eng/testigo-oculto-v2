@@ -1,7 +1,8 @@
 import React from 'react';
+import cassetteImg from '../../assets/cassette_manila.png';
 import thumbnailImg from '../../assets/noir_thumbnail.png';
 
-export default function FullHistoryView({ transactions, loading, pagination, onPageChange, onPlay }) {
+export default function FullHistoryView({ transactions, episodes, loading, pagination, onPageChange, onPlay }) {
   const formatStrictDate = (dateStr) => {
     if (!dateStr) return 'FECHA: -- -- ---- --:--';
     const date = new Date(dateStr);
@@ -12,6 +13,19 @@ export default function FullHistoryView({ transactions, loading, pagination, onP
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
     return `FECHA: ${day} ${month} ${year} ${hours}:${minutes}`;
+  };
+
+  const handleHistoryPlay = (tx, episodeTitle) => {
+    const ep = episodes?.find(e => e.id === tx.toAccountId);
+    if (ep) {
+      onPlay(ep);
+    } else {
+      onPlay({
+        id: tx.toAccountId,
+        title: episodeTitle,
+        description: 'Audición del caso registrado.'
+      });
+    }
   };
 
   return (
@@ -47,6 +61,11 @@ export default function FullHistoryView({ transactions, loading, pagination, onP
               const episodeTitle = tx.counterpartName || (isIngreso ? 'Recarga de Esencia' : 'Episodio Desconocido');
               const caseLabel = isIngreso ? 'TRANSACCIÓN DETECTADA' : `CASO_${tx.id?.slice(0, 6).toUpperCase() ?? '------'}`;
 
+              // Selección estricta de la miniatura según el episodio real
+              const ep = episodes?.find(e => e.id === tx.toAccountId);
+              const isFeatured = ep && episodes && episodes.length > 0 && ep.id === episodes[0].id;
+              const cardImg = isFeatured ? cassetteImg : thumbnailImg;
+
               return (
                 <div
                   key={tx.id || i}
@@ -55,7 +74,7 @@ export default function FullHistoryView({ transactions, loading, pagination, onP
                   {/* Left Side: Thumbnail and details */}
                   <div className="flex items-center gap-5 min-w-0">
                     <img
-                      src={thumbnailImg}
+                      src={cardImg}
                       alt="Miniatura de episodio"
                       className="w-14 h-14 rounded-lg object-cover flex-none border border-white/5"
                     />
@@ -80,14 +99,14 @@ export default function FullHistoryView({ transactions, loading, pagination, onP
                   <div className="shrink-0 self-end md:self-center">
                     {isCompleted ? (
                       <button
-                        onClick={() => onPlay && onPlay({ id: tx.id, title: episodeTitle })}
+                        onClick={() => handleHistoryPlay(tx, episodeTitle)}
                         className="border border-white/[0.08] hover:border-white/20 text-zinc-300 hover:text-white font-mono text-xs px-4 py-2 rounded bg-zinc-950 hover:bg-zinc-800 transition-all cursor-pointer"
                       >
                         REPRODUCIR DE NUEVO
                       </button>
                     ) : (
                       <button
-                        onClick={() => onPlay && onPlay({ id: tx.id, title: episodeTitle })}
+                        onClick={() => handleHistoryPlay(tx, episodeTitle)}
                         className="border border-deep-purple hover:border-purple-400 text-purple-300 hover:text-white font-mono text-xs px-4 py-2 rounded bg-zinc-950 hover:bg-purple-950/20 transition-all cursor-pointer"
                       >
                         REANUDAR REPRODUCCIÓN

@@ -16,7 +16,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,8 +62,10 @@ public class PodcastEpisodeController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PodcastEpisode>> getAllEpisodes() {
-        return ResponseEntity.ok(episodeService.getAllEpisodes());
+    public ResponseEntity<List<PodcastEpisode>> getAllEpisodes(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        String username = userDetails != null ? userDetails.getUsername() : null;
+        return ResponseEntity.ok(episodeService.getAllEpisodes(username));
     }
 
     @GetMapping("/{id}")
@@ -78,11 +79,16 @@ public class PodcastEpisodeController {
             @RequestHeader HttpHeaders headers,
             @AuthenticationPrincipal UserDetails userDetails) throws IOException {
 
-        PodcastEpisode episode = episodeService.getEpisodeById(id);
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        String username = userDetails.getUsername();
 
-        if (!episodeService.isEpisodeUnlocked(userDetails.getUsername(), id)) {
+        if (!episodeService.isEpisodeUnlocked(username, id)) {
             throw new PaymentRequiredException("Contenido premium bloqueado. Requiere desbloqueo previo con esencia.");
         }
+
+        PodcastEpisode episode = episodeService.getEpisodeById(id);
 
         java.io.File file = new java.io.File(episode.getAudioPath());
         if (!file.exists()) {

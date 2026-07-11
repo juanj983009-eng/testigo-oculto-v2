@@ -135,13 +135,9 @@ export function useDashboard() {
   const [selectedCategory, setSelectedCategory] = useState('TODOS');
   const [searchTerm,       setSearchTerm]       = useState('');
 
-  // ── Usuarios simulados (Administración) ───────────────────────
-  const [users, setUsers] = useState([
-    { id: '1', username: 'operater_alpha', role: 'INVESTIGADOR', lastSeen: '10 min ago', status: 'ACTIVO' },
-    { id: '2', username: 'lead_investigater', role: 'SENIOR', lastSeen: '1 hour ago', status: 'ACTIVO' },
-    { id: '3', username: 'guest_observer_9', role: 'OYENTE', lastSeen: '3 days ago', status: 'SUSPENDIDO' },
-    { id: '4', username: 'informant_x', role: 'INFORMANTE', lastSeen: 'Just now', status: 'ACTIVO' },
-  ]);
+  // ── Usuarios reales y métricas (Administración) ───────────────
+  const [users, setUsers] = useState([]);
+  const [metrics, setMetrics] = useState(null);
 
   // ════════════════════════════════════════════════════════════
   // EFECTO: sincroniza identidad al cambiar el token
@@ -152,8 +148,6 @@ export function useDashboard() {
     if (!decoded) return;
     const role    = extractRole(decoded);
     const isAdmin = detectAdmin(identity.token);
-    console.log('[useDashboard] JWT decoded:', decoded);
-    console.log('[useDashboard] Role:', role, '| isAdmin:', isAdmin);
     setIdentity(prev => ({
       ...prev,
       userRole: role,
@@ -185,21 +179,17 @@ export function useDashboard() {
   // ════════════════════════════════════════════════════════════
   const fetchData = useCallback(async (page = 0) => {
     try {
-      const [accountRes, historyRes, fullHistoryRes, episodesRes] = await Promise.all([
+      const [accountRes, historyRes, episodesRes] = await Promise.all([
         api.get('/accounts/me'),
         api.get('/transactions/history', { params: { page, size: 5 } }),
-        api.get('/transactions/history', { params: { page: 0, size: 100 } }),
         api.get('/episodes'),
       ]);
 
-      const fullTxHistory = fullHistoryRes.data?.content ?? [];
       const rawEpisodes   = episodesRes.data ?? [];
 
       // Mapeo de episodios con cálculo de estado de desbloqueo
       const mappedEpisodes = rawEpisodes.map(ep => {
-        const isUnlocked = !ep.isPremium || fullTxHistory.some(
-          tx => tx.type === 'EGRESO' && tx.counterpartName === ep.title
-        );
+        const isUnlocked = ep.unlocked;
         return {
           id:          ep.id,
           title:       ep.title,
@@ -229,6 +219,19 @@ export function useDashboard() {
         isFirstPage: historyRes.data?.first      ?? true,
         isLastPage:  historyRes.data?.last        ?? true,
       });
+
+      if (detectAdmin(identity.token || localStorage.getItem('token'))) {
+        try {
+          const [usersRes, metricsRes] = await Promise.all([
+            api.get('/admin/users'),
+            api.get('/admin/metrics')
+          ]);
+          setUsers(usersRes.data ?? []);
+          setMetrics(metricsRes.data ?? null);
+        } catch (err) {
+          console.error('[useDashboard] Error fetching admin data:', err);
+        }
+      }
     } catch (err) {
       console.error('[useDashboard] Error fetching:', err);
       if (err.response?.status === 401 || err.response?.status === 403) {
@@ -261,8 +264,14 @@ export function useDashboard() {
   }, [fetchData]);
 
   const handlePlayClick = useCallback((episode) => {
-    setActiveEpisode(prev => (prev?.id === episode.id ? null : episode));
-  }, []);
+    setActiveEpisode(prev => {
+      const next = prev?.id === episode.id ? null : episode;
+      if (next && detectAdmin(localStorage.getItem('token'))) {
+        setTimeout(() => fetchData(0), 500);
+      }
+      return next;
+    });
+  }, [fetchData]);
 
   const handleClosePlayer = useCallback(() => {
     setActiveEpisode(null);
@@ -273,12 +282,18 @@ export function useDashboard() {
     navigate('/login', { replace: true });
   }, [navigate]);
 
-  const handleToggleUserStatus = useCallback((id) => {
-    setUsers(prev => prev.map(u => 
-      u.id === id 
-        ? { ...u, status: u.status === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO' } 
-        : u
-    ));
+  const handleToggleUserStatus = useCallback(async (id) => {
+    try {
+      await api.post(`/admin/users/${id}/toggle-status`);
+      const [usersRes, metricsRes] = await Promise.all([
+        api.get('/admin/users'),
+        api.get('/admin/metrics')
+      ]);
+      setUsers(usersRes.data ?? []);
+      setMetrics(metricsRes.data ?? null);
+    } catch (err) {
+      console.error('[useDashboard] Error toggling status:', err);
+    }
   }, []);
 
   // ════════════════════════════════════════════════════════════
@@ -334,6 +349,7 @@ export function useDashboard() {
 
     // Datos de administración
     users,
+    metrics,
     handleToggleUserStatus,
 
     // Handlers

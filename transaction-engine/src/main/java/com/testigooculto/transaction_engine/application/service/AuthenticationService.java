@@ -31,8 +31,8 @@ public class AuthenticationService {
         var account = repository.findByOwnerName(request.getOwnerName())
                 .orElseThrow();
 
-        // Convertimos nuestra Account en un UserDetails de Spring
-        String role = account.getOwnerName().equalsIgnoreCase("admin") ? "ADMIN" : "USER";
+        // Convertimos nuestra Account en un UserDetails de Spring cargando el rol de la base de datos
+        String role = account.getRole() != null ? account.getRole() : "USER";
         var userDetails = User.builder()
                 .username(account.getOwnerName())
                 .password(account.getPassword())

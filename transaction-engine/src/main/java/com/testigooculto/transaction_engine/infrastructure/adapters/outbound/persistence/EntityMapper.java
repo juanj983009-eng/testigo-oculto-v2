@@ -16,6 +16,8 @@ public class EntityMapper {
                 .password(entity.getPassword())
                 .balance(entity.getBalance())
                 .version(entity.getVersion())
+                .role(entity.getRole())
+                .status(entity.getStatus())
                 .build();
     }
 
@@ -27,16 +29,24 @@ public class EntityMapper {
                 .password(domain.getPassword())
                 .balance(domain.getBalance())
                 .version(domain.getVersion())
+                .role(domain.getRole())
+                .status(domain.getStatus())
                 .build();
     }
 
     public Transaction toDomain(TransactionEntity entity) {
         if (entity == null) return null;
+        Account toAccountDomain = null;
+        try {
+            toAccountDomain = toDomain(entity.getToAccount());
+        } catch (Exception e) {
+            // Se ignora si toAccount no existe (por ejemplo, al apuntar al UUID de un episodio)
+        }
         return Transaction.builder()
                 .id(entity.getId())
                 .account(toDomain(entity.getAccount()))
                 .toAccountId(entity.getToAccountId())
-                .toAccount(toDomain(entity.getToAccount()))
+                .toAccount(toAccountDomain)
                 .amount(entity.getAmount())
                 .createdAt(entity.getCreatedAt())
                 .build();
@@ -44,11 +54,17 @@ public class EntityMapper {
 
     public TransactionEntity toEntity(Transaction domain) {
         if (domain == null) return null;
+        AccountEntity toAccountEntity = null;
+        try {
+            toAccountEntity = toEntity(domain.getToAccount());
+        } catch (Exception e) {
+            // Se ignora
+        }
         return TransactionEntity.builder()
                 .id(domain.getId())
                 .account(toEntity(domain.getAccount()))
                 .toAccountId(domain.getToAccountId())
-                .toAccount(toEntity(domain.getToAccount()))
+                .toAccount(toAccountEntity)
                 .amount(domain.getAmount())
                 .createdAt(domain.getCreatedAt())
                 .build();
@@ -63,6 +79,7 @@ public class EntityMapper {
                 .audioPath(entity.getAudioPath())
                 .cost(entity.getCost())
                 .isPremium(entity.isPremium())
+                .unlocked(!entity.isPremium())
                 .build();
     }
 

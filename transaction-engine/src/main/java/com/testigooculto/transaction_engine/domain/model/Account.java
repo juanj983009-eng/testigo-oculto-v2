@@ -15,6 +15,10 @@ public class Account {
     private final String password;
     private BigDecimal balance;
     private final Long version;
+    @Builder.Default
+    private final String role = "USER";
+    @Builder.Default
+    private final String status = "ACTIVO";
 
     public void withdraw(BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {

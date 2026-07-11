@@ -12,10 +12,11 @@ import com.testigooculto.transaction_engine.domain.ports.outbound.EpisodeStorage
 import com.testigooculto.transaction_engine.domain.ports.outbound.AuditLogRepository;
 import com.testigooculto.transaction_engine.domain.ports.outbound.AccountRepository;
 import com.testigooculto.transaction_engine.domain.ports.outbound.PodcastEpisodeUnlockRepository;
+import com.testigooculto.transaction_engine.domain.ports.outbound.TransactionRepository;
 import com.testigooculto.transaction_engine.domain.model.Account;
+import com.testigooculto.transaction_engine.domain.model.Transaction;
 import com.testigooculto.transaction_engine.domain.exception.AccountNotFoundException;
 import com.testigooculto.transaction_engine.domain.exception.InsufficientBalanceException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -27,7 +28,7 @@ public class PodcastEpisodeService {
     private final AuditLogRepository auditLogRepository;
     private final AccountRepository accountRepository;
     private final PodcastEpisodeUnlockRepository episodeUnlockRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final TransactionRepository transactionRepository;
 
     @Transactional
     public PodcastEpisode createEpisode(String title, String description, BigDecimal cost, boolean isPremium, String filename, InputStream audioStream, String username, String ipAddress) {
@@ -68,8 +69,10 @@ public class PodcastEpisodeService {
           }
 
           // 4. Descontar el monto de forma directa
-          buyer.withdraw(episode.getCost());
-          accountRepository.save(buyer);
+          if (episode.getCost().compareTo(BigDecimal.ZERO) > 0) {
+              buyer.withdraw(episode.getCost());
+              accountRepository.save(buyer);
+          }
 
           // 5. Guardar registro de desbloqueo
           episodeUnlockRepository.save(buyer.getId(), episodeId);
@@ -78,7 +81,7 @@ public class PodcastEpisodeService {
           auditLogRepository.log(episodeId, username, "EPISODE_UNLOCK", episode.getCost(), "127.0.0.1");
       }
 
-      @Transactional(readOnly = true)
+      @Transactional
       public boolean isEpisodeUnlocked(String username, UUID episodeId) {
           PodcastEpisode episode = getEpisodeById(episodeId);
           if (!episode.isPremium()) {
@@ -86,11 +89,48 @@ public class PodcastEpisodeService {
           }
           Account user = accountRepository.findByOwnerName(username)
                   .orElseThrow(() -> new AccountNotFoundException("La cuenta del usuario no existe."));
+          if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+              boolean alreadyLogged = transactionRepository.existsByAccountIdAndToAccountId(user.getId(), episodeId);
+              if (!alreadyLogged) {
+                  Transaction auditRecord = Transaction.builder()
+                          .account(user)
+                          .toAccountId(episodeId)
+                          .amount(BigDecimal.ZERO)
+                          .createdAt(java.time.LocalDateTime.now())
+                          .build();
+                  transactionRepository.save(auditRecord);
+              }
+              return true;
+          }
           return episodeUnlockRepository.isEpisodeUnlocked(user.getId(), episodeId);
       }
 
-      public List<PodcastEpisode> getAllEpisodes() {
-          return episodeRepository.findAll();
+      @Transactional(readOnly = true)
+      public List<PodcastEpisode> getAllEpisodes(String username) {
+          List<PodcastEpisode> episodes = episodeRepository.findAll();
+          if (username == null) {
+              return episodes;
+          }
+          Account user = accountRepository.findByOwnerName(username).orElse(null);
+          if (user == null) {
+              return episodes;
+          }
+          return episodes.stream()
+                  .map(ep -> {
+                      boolean unlocked = !ep.isPremium() 
+                              || "ADMIN".equalsIgnoreCase(user.getRole()) 
+                              || episodeUnlockRepository.isEpisodeUnlocked(user.getId(), ep.getId());
+                      return PodcastEpisode.builder()
+                              .id(ep.getId())
+                              .title(ep.getTitle())
+                              .description(ep.getDescription())
+                              .audioPath(ep.getAudioPath())
+                              .cost(ep.getCost())
+                              .isPremium(ep.isPremium())
+                              .unlocked(unlocked)
+                              .build();
+                  })
+                  .toList();
       }
 
       public PodcastEpisode getEpisodeById(UUID id) {

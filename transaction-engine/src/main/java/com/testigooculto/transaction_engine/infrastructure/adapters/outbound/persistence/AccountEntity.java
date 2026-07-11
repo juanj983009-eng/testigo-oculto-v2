@@ -41,6 +41,14 @@ public class AccountEntity implements Persistable<UUID> {
     @Version
     private Long version;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private String role = "USER";
+
+    @Column(nullable = false)
+    @Builder.Default
+    private String status = "ACTIVO";
+
     @Override
     public UUID getId() {
         return id;

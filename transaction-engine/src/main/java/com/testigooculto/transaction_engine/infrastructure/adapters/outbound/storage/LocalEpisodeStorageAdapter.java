@@ -13,7 +13,7 @@ import com.testigooculto.transaction_engine.domain.ports.outbound.EpisodeStorage
 @Service
 public class LocalEpisodeStorageAdapter implements EpisodeStorageService {
 
-    @Value("${app.podcast.storage-dir:/app/podcast-audio}")
+    @Value("${app.podcast.storage-dir:./podcast-audio}")
     private String storageDir;
 
     @Override
